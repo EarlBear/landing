@@ -1,0 +1,21 @@
+#!/bin/sh
+# Block commits that contain secrets (gitleaks on the staged changes).
+# Wired by .githooks/repo-setup-guard.sh at session start (core.hooksPath=.githooks).
+# The GitHub check (.github/workflows/gitleaks.yml) scans every push as well; this stops a
+# secret before it is ever committed. (.pre-commit-config.yaml does not run here: git reads
+# hooks from .githooks, not from the pre-commit framework's .git/hooks.)
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo ""
+    echo "ERROR: gitleaks is not installed (brew install gitleaks)."
+    echo "Commits are blocked until the secret scan can run."
+    exit 1
+fi
+
+echo "Scanning staged changes for secrets (gitleaks)..."
+if ! gitleaks protect --staged --verbose --redact; then
+    echo ""
+    echo "  Secret scan FAILED: commit blocked. Remove the secret from the staged files."
+    echo "  A known placeholder can go in a reviewed .gitleaks.toml allowlist instead."
+    exit 1
+fi
