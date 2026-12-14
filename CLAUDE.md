@@ -60,12 +60,16 @@ not a whole-folder mirror; if source ever adds a served asset (e.g. an image), u
 
 ## Secret scanning (public repo)
 
-Four layers, three currently active:
-- GitHub native secret scanning + push protection (server-side, enabled).
-- Gitleaks **pre-commit hook** (`.pre-commit-config.yaml`) — run `pre-commit install` once per clone.
-- Gitleaks **CI** (`.github/workflows/gitleaks.yml`) — a push/PR backstop. (May be blocked if GitHub
-  Actions is disabled by an account/org billing lock — that's a billing issue, not a scan failure.)
-- Ad-hoc scan: `gitleaks git .` (history) and `gitleaks dir .` (working tree).
+Four layers:
+- GitHub native secret scanning + push protection (server-side; on, as this repo is public).
+- Gitleaks **pre-commit hook** (`.githooks/pre-commit`), wired by the session-start guard
+  (`core.hooksPath=.githooks`). `.pre-commit-config.yaml` does not run here: git reads hooks from
+  `.githooks`, not from the pre-commit framework.
+- Gitleaks **CI** (`.github/workflows/secret-scan.yml`, the same file every EarlBear repo runs):
+  scans pull requests and pushes to main with the free gitleaks CLI (`make secret-scan-ci`).
+  The old `gitleaks.yml` used gitleaks-action, which needs a paid licence for an organisation and
+  failed before scanning on every run from July to December 2026.
+- Ad-hoc scan: `make secret-scan-ci BASE=all` (whole history) and `gitleaks dir .` (working tree).
 
 ## Local preview
 
