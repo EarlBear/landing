@@ -1,9 +1,9 @@
 #!/bin/sh
 # Block commits that contain secrets (gitleaks on the staged changes).
 # Wired by .githooks/repo-setup-guard.sh at session start (core.hooksPath=.githooks).
-# The GitHub check (.github/workflows/gitleaks.yml) scans every push as well; this stops a
-# secret before it is ever committed. (.pre-commit-config.yaml does not run here: git reads
-# hooks from .githooks, not from the pre-commit framework's .git/hooks.)
+# The GitHub check (.github/workflows/secret-scan.yml) also scans pull requests and pushes to
+# main; this stops a secret before it is ever committed. (.pre-commit-config.yaml does not run
+# here: git reads hooks from .githooks, not from the pre-commit framework's .git/hooks.)
 
 if ! command -v gitleaks >/dev/null 2>&1; then
     echo ""
@@ -13,7 +13,16 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 
 echo "Scanning staged changes for secrets (gitleaks)..."
-if ! gitleaks protect --staged --verbose --redact; then
+# Personal git settings such as color.ui=always or diff.noprefix=true change the diff gitleaks
+# parses and can make it find nothing; pin the ones that matter (as scripts/secret-scan-ci.sh does).
+if ! GIT_CONFIG_COUNT=6 \
+    GIT_CONFIG_KEY_0=color.ui GIT_CONFIG_VALUE_0=never \
+    GIT_CONFIG_KEY_1=color.diff GIT_CONFIG_VALUE_1=never \
+    GIT_CONFIG_KEY_2=diff.noprefix GIT_CONFIG_VALUE_2=false \
+    GIT_CONFIG_KEY_3=diff.mnemonicPrefix GIT_CONFIG_VALUE_3=false \
+    GIT_CONFIG_KEY_4=diff.srcPrefix GIT_CONFIG_VALUE_4=a/ \
+    GIT_CONFIG_KEY_5=diff.dstPrefix GIT_CONFIG_VALUE_5=b/ \
+    gitleaks protect --staged --verbose --redact; then
     echo ""
     echo "  Secret scan FAILED: commit blocked. Remove the secret from the staged files."
     echo "  A known placeholder can go in a reviewed .gitleaks.toml allowlist instead."
