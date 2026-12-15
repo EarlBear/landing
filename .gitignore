@@ -53,3 +53,7 @@ __pycache__/
 # ─── Local Claude Code workspace config — not part of the published site ───
 .claude/plans/
 .claude/settings.local.json
+
+# Secrets
+.env.keys
+id_ed25519
