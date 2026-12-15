@@ -12,6 +12,10 @@ id_rsa
 id_dsa
 *_rsa
 *_dsa
+*_ed25519
+*_ecdsa
+*_ed25519_sk
+*_ecdsa_sk
 credentials
 credentials.json
 secrets.json
