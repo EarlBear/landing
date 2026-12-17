@@ -7,4 +7,4 @@
 
 # The secret scan is the shared one from the config-manager plugin (.githooks/secret-scan):
 # one copy for every repo; it blocks the commit when gitleaks is missing or errors, too.
-sh .githooks/secret-scan || exit $?
+exec sh .githooks/secret-scan
