@@ -5,47 +5,6 @@
 # main; this stops a secret before it is ever committed. (.pre-commit-config.yaml does not run
 # here: git reads hooks from .githooks, not from the pre-commit framework's .git/hooks.)
 
-if ! command -v gitleaks >/dev/null 2>&1; then
-    echo ""
-    echo "ERROR: gitleaks is not installed (brew install gitleaks)."
-    echo "Commits are blocked until the secret scan can run."
-    exit 1
-fi
-
-echo "Scanning staged changes for secrets (gitleaks)..."
-# Personal git settings such as color.ui=always or diff.noprefix=true change the diff gitleaks
-# parses and can make it find nothing. As scripts/secret-scan-ci.sh does: switch off personal and
-# system config and attributes as a whole, drop settings passed with `git -c` (they would win over
-# the pins below), use the repo's own .gitleaks.toml, and pin the settings that matter most.
-GIT_CONFIG_GLOBAL=/dev/null
-GIT_CONFIG_NOSYSTEM=1
-GIT_ATTR_NOSYSTEM=1
-export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM GIT_ATTR_NOSYSTEM
-unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
-# No --verbose: it prints about 20 characters on each side of a match, and --redact hides
-# only the match, so a second secret close by would show. The redacted JSON report gives
-# the file, line and rule instead.
-gl_report=$(mktemp "${TMPDIR:-/tmp}/gitleaks-report.XXXXXX") || { echo "ERROR: could not make a temporary file. Commit blocked."; exit 1; }
-if ! GIT_CONFIG_COUNT=7 \
-    GIT_CONFIG_KEY_0=color.ui GIT_CONFIG_VALUE_0=never \
-    GIT_CONFIG_KEY_1=color.diff GIT_CONFIG_VALUE_1=never \
-    GIT_CONFIG_KEY_2=diff.noprefix GIT_CONFIG_VALUE_2=false \
-    GIT_CONFIG_KEY_3=diff.mnemonicPrefix GIT_CONFIG_VALUE_3=false \
-    GIT_CONFIG_KEY_4=diff.srcPrefix GIT_CONFIG_VALUE_4=a/ \
-    GIT_CONFIG_KEY_5=diff.dstPrefix GIT_CONFIG_VALUE_5=b/ \
-    GIT_CONFIG_KEY_6=core.attributesFile GIT_CONFIG_VALUE_6=/dev/null \
-    gitleaks protect --staged --redact --no-banner --report-format json --report-path "$gl_report"; then
-    if command -v jq >/dev/null 2>&1; then
-        echo "Found (the secret and the text around it are not shown):"
-        jq -r '.[] | "  \(.File):\(.StartLine)  rule \(.RuleID)" + (if (.Commit // "") != "" then "  commit \(.Commit[0:8])" else "" end)' "$gl_report" 2>/dev/null
-    else
-        echo "  Install jq to list the file, line and rule: brew install jq"
-    fi
-    rm -f "$gl_report"
-    echo "  To see a finding, open the file at the line shown."
-    echo ""
-    echo "  Secret scan FAILED: commit blocked. Remove the secret from the staged files."
-    echo "  A known placeholder can go in a reviewed .gitleaks.toml allowlist instead."
-    exit 1
-fi
-rm -f "$gl_report"
+# The secret scan is the shared one from the config-manager plugin (.githooks/secret-scan):
+# one copy for every repo; it blocks the commit when gitleaks is missing or errors, too.
+exec sh .githooks/secret-scan
